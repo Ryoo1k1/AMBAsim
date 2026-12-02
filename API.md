@@ -1,14 +1,11 @@
 # Kontrak API — SIM Peminjaman Ruangan FMIPA
 
-> Implementasi referensinya sudah ada di folder `backend/` (Flask). Dokumen ini tetap jadi acuan kalau backend diganti/ditulis ulang dengan teknologi lain.
-
-Dokumen ini untuk **tim backend**. Frontend sudah siap memanggil endpoint di bawah ini.
-Kalau backend ingin memakai nama field yang berbeda, tidak masalah: kabari frontend, cukup ubah bagian *adapter* di `js/api.js`.
+> Implementasi referensinya sudah ada di folder `backend/` (Flask + SQLite). Dokumen ini tetap jadi acuan kalau backend diganti/ditulis ulang dengan teknologi lain.
 
 - Semua alamat diawali `/api` (contoh: `http://localhost:8000/api/ruangan`)
-- Format data: **JSON** (kecuali upload surat: `multipart/form-data`)
-- Setelah login, frontend mengirim header `Authorization: Bearer <token>` di setiap request
-- **CORS harus diaktifkan** untuk alamat frontend (mis. `http://127.0.0.1:5500` untuk Live Server)
+- Format data: **JSON** (kecuali upload surat: `multipart/form-data`, dan unduh surat: file binary PDF/JPG/PNG)
+- Setelah login, frontend mengirim header `Authorization: Bearer <token>` di setiap request terproteksi
+- **CORS diaktifkan** untuk alamat frontend lain (mis. `http://127.0.0.1:5500` untuk Live Server)
 - Error: status 4xx/5xx dengan body `{ "message": "teks yang akan ditampilkan ke user" }`; token salah/kedaluwarsa → `401`
 - Tanggal `YYYY-MM-DD`; jam `HH:MM-HH:MM` (teks) atau jam bulat (angka 7–18)
 
@@ -16,66 +13,84 @@ Kalau backend ingin memakai nama field yang berbeda, tidak masalah: kabari front
 
 | Method & alamat | Siapa | Fungsi |
 |---|---|---|
-| `POST /login` | semua | Masuk |
-| `GET /ruangan` | semua | 30 ruangan + status |
-| `GET /jadwal?tanggal=` | mahasiswa | Isi matriks jadwal harian |
-| `POST /peminjaman` | mahasiswa | Ajukan peminjaman + upload surat |
-| `GET /peminjaman/saya` | mahasiswa | Riwayat milik user yang login |
-| `GET /peminjaman?status=menunggu` | admin | Antrean verifikasi |
-| `PATCH /peminjaman/{kode}` | admin | Setujui / tolak |
-| `PATCH /ruangan/{nomor}` | admin | Kunci / buka ruangan |
-| `GET /laporan?status=` | admin | Data rekap (status: kosong/`disetujui`/`ditolak`/`menunggu`) |
-| `GET /dashboard` | admin | Angka & data grafik dashboard |
+| `GET /meta` | semua | Tanggal/jam aktif server (`MODE_DEMO` atau real-time) |
+| `POST /login` | semua | Masuk & mengembalikan token + profil user |
+| `GET /me` | semua (auth) | Mengambil profil pengguna yang sedang login |
+| `PATCH /me` | semua (auth) | Memperbarui `wa` dan `prodi` pengguna |
+| `GET /ruangan` | semua (auth) | 30 ruangan + status pemakaian & lock |
+| `GET /jadwal?tanggal=` | semua (auth) | Isi matriks jadwal harian |
+| `GET /jadwal/bulan?bulan=` | semua (auth) | Ringkasan kepadatan jadwal bulanan untuk kalender |
+| `POST /peminjaman` | mahasiswa | Ajukan peminjaman + upload surat (`multipart/form-data`) |
+| `GET /peminjaman/saya` | mahasiswa | Riwayat peminjaman milik mahasiswa yang login |
+| `DELETE /peminjaman/{kode}` | mahasiswa | Batalkan pengajuan yang masih berstatus `menunggu` |
+| `GET /peminjaman` | admin | Daftar pengajuan (opsional `?status=menunggu\|disetujui\|ditolak`) |
+| `PATCH /peminjaman/{kode}` | admin | Setujui / tolak pengajuan |
+| `GET /peminjaman/{kode}/surat/{permohonan\|izin}` | pemilik / admin | Unduh / pratinjau file surat |
+| `PATCH /ruangan/{nomor}` | admin | Kunci sementara / buka akses ruangan |
+| `GET /blok` | admin | Daftar jadwal kuliah rutin & blokir tanggal |
+| `POST /blok` | admin | Tambah jadwal rutin mingguan atau blokir tanggal tertentu |
+| `DELETE /blok/{id}` | admin | Hapus jadwal rutin / blokir |
+| `GET /laporan` | admin | Data rekap + ringkasan KPI (filter `status`, `dari`, `sampai`, `ruang`, `q`) |
+| `GET /dashboard` | admin | Angka KPI, antrean, & data grafik dashboard |
 
-## Bentuk data
+## Bentuk data utama
 
 **POST /login** — kirim `{ "role": "mhs" | "adm", "username": "2208107010042", "password": "..." }`
-→ balas `{ "token": "xxx", "role": "mahasiswa" | "admin" }`
+→ balas `{ "token": "...", "role": "mahasiswa" | "admin", "nama": "...", "username": "...", "email": "...", "prodi": "...", "wa": "..." }`
 
 **GET /ruangan** → array 30 item:
 ```json
-{ "nomor": 304, "nama": "Ruang Rapat", "kategori": "Ruang Rapat", "label": "Rapat",
-  "status": "tersedia", "dapat_dipinjam": true, "keterangan": "Khusus agenda rapat / organisasi" }
+{
+  "nomor": 304,
+  "nama": "Ruang Rapat",
+  "kategori": "Ruang Rapat",
+  "label": "Rapat",
+  "status": "tersedia",
+  "dapat_dipinjam": true,
+  "permanen": false,
+  "keterangan": "Khusus agenda rapat / organisasi",
+  "kegiatan_aktif": null
+}
 ```
-`status`: `tersedia` | `terpakai` (sedang dipakai sekarang). Ruangan terkunci → `dapat_dipinjam: false`.
+`status`: `tersedia` | `terpakai`. Ruangan terkunci → `dapat_dipinjam: false`.
 
-**GET /jadwal?tanggal=2026-11-18** → semua yang membuat slot tidak kosong (kuliah rutin, blokir, booking disetujui, booking menunggu):
+**GET /jadwal?tanggal=2026-11-18** → semua slot yang terisi:
 ```json
 { "ruang": 301, "mulai": 7, "selesai": 10, "teks": "Kuliah · Kalkulus I", "tipe": "used" }
 ```
 `tipe`: `used` (terpakai) | `wait` (menunggu verifikasi). `selesai` tidak termasuk (7–10 = jam 07, 08, 09).
 
-**POST /peminjaman** (`multipart/form-data`) — field: `ruang`, `tanggal`, `mulai`, `selesai`, `prodi`, `wa`, `organisasi`, `kegiatan`, `peserta`, `dosen`; file: `surat_permohonan` (wajib, PDF/JPG ≤ 5 MB), `surat_izin` (opsional).
-Backend wajib menolak (409) jika jadwal bentrok. NIM/nama diambil dari token, bukan dari form.
+**POST /peminjaman** (`multipart/form-data`) — field: `ruang`, `tanggal`, `mulai`, `selesai`, `prodi`, `wa`, `organisasi`, `kegiatan`, `peserta`, `dosen`; file: `surat_permohonan` (wajib, PDF/JPG/PNG ≤ 5 MB), `surat_izin` (opsional).
+Backend menolak (`409`) jika jadwal bentrok atau ruangan terkunci, dan menolak tanggal/jam lampau. NIM/nama diambil dari token.
 
-**GET /peminjaman/saya** → array:
+**GET /peminjaman/saya** → array riwayat mahasiswa:
 ```json
-{ "kode": "PJM-2611-0087", "ruangan": "D1.312 · Ruang Kelas", "tanggal": "2026-11-12", "jam": "09:00-11:00",
-  "kegiatan": "Latihan Debat Ilmiah", "status": "ditolak", "catatan_admin": "Ruang 312 dipakai ujian..." }
+{
+  "kode": "PJM-2611-0087",
+  "ruang_nomor": 312,
+  "ruangan": "D1.312 · Ruang Kelas Reguler",
+  "tanggal": "2026-11-12",
+  "jam": "09:00-11:00",
+  "durasi": 2,
+  "organisasi": "HIMATIF",
+  "kegiatan": "Latihan Debat Ilmiah",
+  "peserta": 20,
+  "dosen": "Dr. Budi Santoso, M.Kom",
+  "status": "ditolak",
+  "catatan_admin": "Ruang 312 dipakai ujian...",
+  "verifikator": "Dewi Lestari",
+  "ada_surat_permohonan": true,
+  "ada_surat_izin": false
+}
 ```
-`status`: `menunggu` | `disetujui` | `selesai` | `ditolak`. `catatan_admin` boleh kosong.
+`status`: `menunggu` | `disetujui` | `selesai` | `ditolak`.
 
-**GET /peminjaman?status=menunggu** (admin) → array:
-```json
-{ "kode": "PJM-2611-0193", "nama": "Rizky Pratama", "nim": "2208107010042", "prodi": "S1 Informatika", "wa": "0812-3456-7890",
-  "organisasi": "HIMATIF", "ruangan": "D1.315", "tanggal": "2026-11-18", "jam": "13:00-15:00",
-  "kegiatan": "Seminar Karier HIMATIF", "peserta": 45, "diajukan": "10 mnt lalu" }
-```
+**GET /peminjaman?status=menunggu** (admin; tanpa `?status` mengembalikan semua pengajuan) → array berisi data pemohon, rincian jadwal, `bentrok`, status, catatan, dan status lampiran surat.
 
 **PATCH /peminjaman/{kode}** — kirim `{ "status": "disetujui" | "ditolak", "catatan_admin": "..." }` (catatan wajib jika ditolak).
 
-**PATCH /ruangan/{nomor}** — kirim `{ "dapat_dipinjam": true | false }`.
+**PATCH /ruangan/{nomor}** — kirim `{ "dapat_dipinjam": true | false, "keterangan": "..." }`.
 
-**GET /laporan?status=** →
-```json
-{ "total": 148, "data": [ { "kode": "PJM-2611-0182", "tanggal": "2026-11-18", "jam": "13:00-15:00", "ruang": "D1.304",
-  "peminjam": "Fajar Ramadhan", "organisasi": "BEM FMIPA", "kegiatan": "Rapat BEM FMIPA", "status": "disetujui", "verifikator": "Dewi Lestari" } ] }
-```
+**GET /laporan?status=&dari=&sampai=&ruang=&q=** → `{ "total": ..., "summary": { "total": ..., "disetujui": ..., "ditolak": ..., "menunggu": ..., "total_jam": ... }, "data": [...] }`.
 
-**GET /dashboard** →
-```json
-{ "total": 148, "menunggu": 12, "ruangTerpakai": 9, "ruangTotal": 27, "okupansi": 62,
-  "perRuangan": [6, 0, 0, 18, 4, "... 30 angka, urut ruang 301–330"] }
-```
-
-**GET /peminjaman/{kode}/surat/{permohonan|izin}** — mengunduh file surat (admin atau pemilik pengajuan). Belum dipakai frontend.
+**GET /dashboard** → `{ "total": ..., "disetujui": ..., "ditolak": ..., "menunggu": ..., "menungguBesok": ..., "ruangTerpakai": ..., "ruangTotal": ..., "okupansi": ..., "perRuangan": [...30 angka...], "topRuang": "D1.304 Ruang Rapat" }`.
