@@ -132,15 +132,17 @@ Durasi ideal: **5–7 menit** menggunakan data bawaan (`AMBASIM_DEMO=1`).
 - Integrasi SSO universitas nyata, pengiriman notifikasi WhatsApp/Email otomatis, manajemen user/CRUD akun lewat UI, dan penyimpanan objek cloud eksternal (S3/GCS).
 
 ### Batasan & Risiko Hosting Gratis (Wajib Diperhatikan Saat Demo)
-1. **Penyimpanan Sementara (*Ephemeral Filesystem*):**
-   - Pada platform gratis seperti **Render Free Tier**, file SQLite (`data.db`) dan unggahan surat (`backend/uploads/`) disimpan di disk sementara container. Ketika layanan *redeploy* atau *restart* setelah tidur, data baru yang diinput saat pengujian sebelumnya akan tereset kembali ke kondisi *seed* awal (11 user, 30 ruangan, 25 booking, 25 PDF contoh).
-   - **Mitigasi:** Jangan mengandalkan data yang diinput sehari sebelumnya untuk tetap ada saat presentasi; lakukan alur pengajuan & verifikasi secara *live* saat demo (atau siapkan 1 file PDF kecil di laptop untuk diunggah saat demo).
-2. **Cold Start Server Backend (~30–50 detik):**
-   - Layanan backend gratis di Render otomatis *sleep* setelah ~15 menit tidak ada trafik. Request pertama setelah *sleep* memerlukan waktu bangun sekitar 30–50 detik.
-   - **Mitigasi:** Frontend sudah memanggil `GET /api/meta` otomatis saat halaman `index.html` dibuka untuk membangunkan backend lebih awal, serta menampilkan petunjuk *cold start* bila login memakan waktu >3 detik. Tetap buka URL aplikasi **1–2 menit sebelum giliran presentasi**.
-3. **Konfigurasi Worker Gunicorn untuk SQLite:**
-   - Karena menggunakan SQLite lokal, backend dikonfigurasi berjalan dengan `--workers 1 --threads 4` dan `timeout=30.0` agar tidak terjadi konflik *database lock* antar-proses dan tetap hemat RAM (batas 512 MB di *free tier*).
-4. **Sinkronisasi Tanggal Demo (`AMBASIM_DEMO=1`):**
+1. **Pilihan Platform Tanpa Kartu Kredit (Disarankan: PythonAnywhere):**
+   - **PythonAnywhere (Beginner Free)** tidak meminta kartu kredit, menyimpan SQLite (`backend/data.db`) dan lampiran (`backend/uploads/`) secara **persisten** (512 MB), tidak mengalami *sleep* setiap 15 menit, dan menyajikan API + frontend dari 1 URL (`https://<username>.pythonanywhere.com`) lewat `backend/wsgi.py`.
+   - Sebagai cadangan tanpa backend sama sekali, **GitHub Pages** (`main` / `root`, sudah dilengkapi `.nojekyll`) juga bebas kartu kredit dengan mengubah `PAKAI_BACKEND: false` di `js/api.js`.
+2. **Penyimpanan Sementara pada PaaS Container (jika memakai Render Free Tier):**
+   - Jika memilih PaaS berbasis container ephemeral seperti Render Free Tier, file SQLite (`data.db`) dan unggahan surat (`backend/uploads/`) akan tereset kembali ke kondisi *seed* awal (11 user, 30 ruangan, 25 booking, 25 PDF contoh) saat container *restart* atau *redeploy*.
+   - **Mitigasi:** Lakukan pengajuan & verifikasi secara *live* saat demo (siapkan 1 file PDF kecil di laptop untuk diunggah saat demo).
+3. **Cold Start pada PaaS Container (~30–50 detik):**
+   - Pada platform yang menidurkan layanan gratis setelah ~15 menit tidak ada trafik (seperti Render), request pertama butuh ~30–50 detik. Frontend sudah memanggil `GET /api/meta` otomatis saat halaman `index.html` dibuka untuk *warm-up*, serta menampilkan petunjuk tunggu bila login memakan waktu >3 detik.
+4. **Konfigurasi Worker Gunicorn untuk SQLite:**
+   - Untuk deployment Gunicorn (`render.yaml` / `Procfile`), backend dikonfigurasi `--workers 1 --threads 4` dan `timeout=30.0` agar tidak terjadi konflik *database lock* SQLite antar-proses.
+5. **Sinkronisasi Tanggal Demo (`AMBASIM_DEMO=1`):**
    - Jangan ubah `AMBASIM_DEMO` menjadi `0` untuk demo UAS karena seluruh jadwal & 25 data contoh disusun di sekitar `2026-11-18`. Jika memakai tanggal sistem nyata setelah November 2026, sebagian besar data awal akan otomatis dianggap telah selesai/lampau.
-5. **Rencana Darurat Offline/Gangguan Internet:**
+6. **Rencana Darurat Offline/Gangguan Internet:**
    - Jika koneksi internet ruangan bermasalah saat demo, aplikasi tetap dapat didemokan secara lokal (`python backend/app.py`) atau dalam mode statis murni dengan mengubah `PAKAI_BACKEND: false` di `js/api.js`.

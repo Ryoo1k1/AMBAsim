@@ -109,14 +109,27 @@ Daftar lengkap akun mahasiswa lain tersedia di `backend/app.py`.
 - `js/dummy.js` — Data contoh cadangan untuk mode tanpa backend (`PAKAI_BACKEND: false`)
 - `API.md` — Dokumentasi kontrak endpoint REST API
 - `PRD.md` — Product Requirements Document & skenario demo UAS
-- `render.yaml` / `Procfile` — Konfigurasi deployment backend Python gratis (Render)
-- `netlify.toml` / `vercel.json` / `.nojekyll` — Konfigurasi hosting frontend statis gratis (Netlify, Vercel, GitHub Pages)
+- `backend/wsgi.py` — Entrypoint WSGI (`application`) untuk **PythonAnywhere** (gratis tanpa kartu kredit)
+- `render.yaml` / `Procfile` — Konfigurasi alternatif deployment Render / PaaS
+- `netlify.toml` / `vercel.json` / `.nojekyll` — Konfigurasi hosting frontend statis gratis (GitHub Pages, Netlify, Vercel)
 - `.env.example` — Contoh environment variable backend
 
 ---
 
-## Deployment Hosting Gratis (Presentasi UAS)
+## Deployment Hosting Gratis (Tanpa Kartu Kredit)
 
-- **Opsi Tercepat (1 URL — Backend + Frontend di Render):** Deploy langsung menggunakan `render.yaml`. Biarkan `PROD_API_URL` di `js/api.js` kosong (`''`).
-- **Opsi Terpisah (Backend di Render + Frontend di Netlify/Vercel/GitHub Pages):** Deploy backend di Render, salin URL-nya ke `PROD_API_URL` di `js/api.js`, lalu deploy root repo ke Netlify, Vercel, atau GitHub Pages.
+- **Jalur Utama (1 URL Full-Stack Tanpa Kartu): PythonAnywhere (Free Beginner)**
+  1. Buat akun **Beginner (Free)** di PythonAnywhere (tanpa kartu kredit).
+  2. Di **Bash console**, clone repo, buat virtualenv, dan instal dependensi:
+     ```bash
+     git clone https://github.com/Ryoo1k1/AMBAsim.git
+     cd AMBAsim
+     mkvirtualenv --python=/usr/bin/python3.10 ambasim
+     pip install -r backend/requirements.txt
+     ```
+  3. Di tab **Web** -> *Add a new web app* -> *Manual configuration* -> **Python 3.10** -> isi *Virtualenv* `/home/USERNAME/.virtualenvs/ambasim`, lalu isi file WSGI dengan mengimpor `application` dari `/home/USERNAME/AMBAsim/backend/wsgi.py`.
+  4. Klik **Reload** dan buka `https://USERNAME.pythonanywhere.com` (biarkan `PROD_API_URL` di `js/api.js` tetap `''`).
+- **Jalur Cadangan Frontend Statis (GitHub Pages / Netlify / Vercel):**
+  - Mode *connected*: isi `PROD_API_URL` di `js/api.js` dengan URL backend (`https://USERNAME.pythonanywhere.com`), lalu push ke `main` dan aktifkan GitHub Pages (`main` / `root`).
+  - Mode *offline/statis murni*: ubah `PAKAI_BACKEND: false` di `js/api.js` agar berjalan memakai `js/dummy.js` tanpa backend.
 - Detail lengkap skenario demo dan catatan hosting gratis tersedia di [PRD.md](PRD.md).
