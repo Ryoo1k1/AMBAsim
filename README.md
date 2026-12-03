@@ -108,3 +108,15 @@ Daftar lengkap akun mahasiswa lain tersedia di `backend/app.py`.
 - `js/app.js` — Rendering komponen, guard sesi/peran, dan interaksi seluruh halaman
 - `js/dummy.js` — Data contoh cadangan untuk mode tanpa backend (`PAKAI_BACKEND: false`)
 - `API.md` — Dokumentasi kontrak endpoint REST API
+- `PRD.md` — Product Requirements Document & skenario demo UAS
+- `render.yaml` / `Procfile` — Konfigurasi deployment backend Python gratis (Render)
+- `netlify.toml` / `vercel.json` / `.nojekyll` — Konfigurasi hosting frontend statis gratis (Netlify, Vercel, GitHub Pages)
+- `.env.example` — Contoh environment variable backend
+
+---
+
+## Deployment Hosting Gratis (Presentasi UAS)
+
+- **Opsi Tercepat (1 URL — Backend + Frontend di Render):** Deploy langsung menggunakan `render.yaml`. Biarkan `PROD_API_URL` di `js/api.js` kosong (`''`).
+- **Opsi Terpisah (Backend di Render + Frontend di Netlify/Vercel/GitHub Pages):** Deploy backend di Render, salin URL-nya ke `PROD_API_URL` di `js/api.js`, lalu deploy root repo ke Netlify, Vercel, atau GitHub Pages.
+- Detail lengkap skenario demo dan catatan hosting gratis tersedia di [PRD.md](PRD.md).

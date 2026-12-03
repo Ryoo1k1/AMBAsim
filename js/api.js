@@ -1,14 +1,29 @@
 /* ============================================================
    SATU-SATUNYA tempat frontend berkomunikasi dengan backend.
    ============================================================ */
+// Jika frontend di-host terpisah (Netlify/Vercel/GitHub Pages), isi URL backend Render di sini,
+// contoh: 'https://ambasim-api.onrender.com' (tanpa garis miring di akhir).
+// Biarkan kosong ('') jika frontend & backend disajikan dari server yang sama.
+const PROD_API_URL = '';
+
+function resolveBaseUrl() {
+  if (typeof window !== 'undefined' && window.AMBASIM_API_URL) {
+    return String(window.AMBASIM_API_URL).replace(/\/+$/, '');
+  }
+  if (typeof location === 'undefined' || !location.protocol.startsWith('http')) {
+    return 'http://localhost:8000';
+  }
+  const isLocalHost = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const isDevStaticPort = ['5500', '5501', '3000', '5173', '5174', '8080'].includes(location.port);
+  if (isLocalHost) {
+    return isDevStaticPort ? `http://${location.hostname}:8000` : location.origin;
+  }
+  return PROD_API_URL ? PROD_API_URL.replace(/\/+$/, '') : location.origin;
+}
+
 const CONFIG = {
   PAKAI_BACKEND: true, // true = pakai backend Flask (folder backend/) | false = data dummy
-  BASE_URL:
-    typeof location !== 'undefined' &&
-    location.protocol.startsWith('http') &&
-    !['5500', '5501', '3000', '5173', '5174'].includes(location.port)
-      ? location.origin
-      : 'http://localhost:8000',
+  BASE_URL: resolveBaseUrl(),
 };
 
 const store = {

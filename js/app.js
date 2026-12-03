@@ -315,12 +315,20 @@ const P = {
       </div>
     </div>`;
 
+    if (CONFIG.PAKAI_BACKEND) {
+      API.meta().catch(() => {});
+    }
+
     const doLogin = async (rRole, username, password) => {
       const btn = $('#btn-submit');
       btn.disabled = true;
       btn.textContent = 'Memproses...';
+      const coldTimer = setTimeout(() => {
+        if (btn.disabled) btn.textContent = 'Menghubungkan server (mohon tunggu)...';
+      }, 3000);
       try {
         const res = await API.login(rRole, username, password);
+        clearTimeout(coldTimer);
         localStorage.setItem('token', res.token);
         localStorage.setItem('role', res.role);
         store.set('user', {
@@ -333,6 +341,7 @@ const P = {
         });
         go(res.role === 'admin' ? 'dashboard.html' : 'beranda.html');
       } catch (er) {
+        clearTimeout(coldTimer);
         toast(er.message, true);
         btn.disabled = false;
         btn.textContent = 'Masuk';
@@ -1969,6 +1978,6 @@ const P = {
   } catch (er) {
     app.innerHTML = `<div class="wrap"><div class="card"><h2>Data gagal dimuat</h2><p class="mut" style="margin:8px 0 14px">${esc(
       er.message
-    )}. Cek BASE_URL di <code>js/api.js</code> dan pastikan server backend menyala.</p><a class="btn p" href="index.html">Kembali ke Halaman Masuk</a></div></div>`;
+    )}. Cek <code>PROD_API_URL</code> / <code>BASE_URL</code> di <code>js/api.js</code> dan pastikan server backend aktif (jika memakai hosting gratis, server mungkin sedang bangun dari cold start).</p><div class="row"><button class="btn" onclick="location.reload()">Muat Ulang</button><a class="btn p" href="index.html">Kembali ke Halaman Masuk</a></div></div></div>`;
   }
 })();

@@ -15,11 +15,14 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(BASE)
-DB = os.path.join(BASE, 'data.db')
-UPLOADS = os.path.join(BASE, 'uploads')
+DB = os.environ.get('AMBASIM_DB_PATH') or os.path.join(BASE, 'data.db')
+UPLOADS = os.environ.get('AMBASIM_UPLOAD_DIR') or os.path.join(BASE, 'uploads')
+os.makedirs(os.path.dirname(os.path.abspath(DB)), exist_ok=True)
 os.makedirs(UPLOADS, exist_ok=True)
 
 SECRET = os.environ.get('SECRET_KEY', 'ganti-ini-kalau-dipakai-sungguhan')
+CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*').strip()
+ALLOWED_ORIGINS = [o.strip().rstrip('/') for o in CORS_ORIGINS.split(',') if o.strip()] if CORS_ORIGINS != '*' else ['*']
 # AMBASIM_DEMO=1 (default): kunci "hari ini" ke Selasa, 18 Nov 2026 pukul 10:24 WIB agar selaras dengan mockup & seed data.
 # Set AMBASIM_DEMO=0 (atau ubah MODE_DEMO = False) untuk menggunakan tanggal dan jam sistem sebenarnya.
 MODE_DEMO = os.environ.get('AMBASIM_DEMO', '1') != '0'
@@ -34,7 +37,7 @@ signer = URLSafeTimedSerializer(SECRET)
 # ---------------- database ----------------
 def db():
     if 'db' not in g:
-        g.db = sqlite3.connect(DB)
+        g.db = sqlite3.connect(DB, timeout=30.0)
         g.db.row_factory = sqlite3.Row
     return g.db
 
@@ -152,7 +155,7 @@ def _make_sample_pdf(path, lines):
 
 
 def init_db():
-    c = sqlite3.connect(DB)
+    c = sqlite3.connect(DB, timeout=30.0)
     c.executescript(SCHEMA)
     if c.execute('SELECT COUNT(*) FROM users').fetchone()[0]:
         c.close()
@@ -381,9 +384,15 @@ def _preflight():
 
 @app.after_request
 def _cors(r):
+    if ALLOWED_ORIGINS == ['*']:
+        origin_hdr = '*'
+    else:
+        req_origin = (request.headers.get('Origin') or '').rstrip('/')
+        origin_hdr = req_origin if req_origin in ALLOWED_ORIGINS else ALLOWED_ORIGINS[0]
+        r.headers['Vary'] = 'Origin'
     r.headers.update(
         {
-            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Origin': origin_hdr,
             'Access-Control-Allow-Headers': 'Authorization, Content-Type',
             'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
         }
